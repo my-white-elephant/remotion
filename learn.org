@@ -1,0 +1,150 @@
+* Remotion 学习
+** class2 鸡蛋左右移动
+   #+begin_src tsx
+     export const MyComponent:React.FC<Props>=()=>{
+       const frame=useCurrentFrame();
+       const x=interpolate(frame,[0,150],[500,-500],{extrapolateLeft:"clamp",extrapolateRight:"clamp"});
+       return <div style={{width:"100%",height:"100%",background:"#87CEEB",display:"flex",alignItems:"center",justifyContent:"center"}}>
+                <div style={{fontSize:160,transform:`translateX(${x}px)`}}>🥚</div>
+              </div>;
+     };
+   #+end_src
+
+   1. 属性 transform: 控制div 在界面中的位置
+   2. 函数 useCurrentFrame() 获得当前帧数
+   3. 函数 interpolate(x, 输入范围, 输出范围) 把输入范围中的x 映射为在输出范围中的值
+
+** class3 鸡蛋弹跳
+   #+begin_src tsx
+     export const MyComponent:React.FC<Props>=()=>{
+       const frame=useCurrentFrame();
+       const progress=spring({frame,fps:30,config:{damping:8,stiffness:100,mass:1}});
+       const x=interpolate(progress,[0,1],[-500,0]);
+       const scale=interpolate(progress,[0,0.7,1],[0.3,1.2,1]);
+       return <AbsoluteFill style={{background:"#87CEEB",justifyContent:"center",alignItems:"center"}}>
+                <div style={{fontSize:160,transform:`translateX(${x}px) scale(${scale})`}}>🥚</div>
+              </AbsoluteFill>;
+     };
+   #+end_src
+
+   1. 属性 scale: 控制div 缩放
+   2. 函数 spring() 弹簧动画
+      - damping 阻尼, 越大弹跳越弱
+      - stiffness 刚度, 越大弹簧越硬
+      - mass 质量, 影响运动惯性
+** class4 多个动画组合
+   #+begin_src tsx
+     import {CalculateMetadataFunction,Composition,useCurrentFrame,spring,interpolate,AbsoluteFill,Sequence,staticFile} from "remotion";
+     type Props={};
+     const calculateMetadata:CalculateMetadataFunction<Props>=()=>({});
+     export const MyComposition=()=>{
+       return <Composition id="MyComp" component={MyComponent} durationInFrames={180} fps={30} width={1280} height={720} calculateMetadata={calculateMetadata}/>;
+     };
+     export const MyComponent:React.FC<Props>=()=>{
+       const frame=useCurrentFrame();
+       const entrance=spring({frame,fps:30,config:{damping:8,stiffness:100}});
+       const x=interpolate(entrance,[0,1],[-500,0]);
+       const scale=interpolate(entrance,[0,0.7,1],[0.3,1.2,1]);
+       const floatY=Math.sin(frame/12)*15;
+       const rotate=Math.sin(frame/20)*8;
+       const titleOpacity=interpolate(frame,[45,65],[0,1],{extrapolateLeft:"clamp",extrapolateRight:"clamp"});
+       return <AbsoluteFill style={{background:"#87CEEB",justifyContent:"center",alignItems:"center"}}>
+                <div style={{transform:`translate(${x}px,${floatY}px) rotate(${rotate}deg) scale(${scale})`,fontSize:160}}>🥚</div>
+                <div style={{position:"absolute",top:100,fontSize:64,fontWeight:"bold",color:"#fff",opacity:titleOpacity}}>Hello Remotion!</div>
+              </AbsoluteFill>;
+     };
+   #+end_src
+
+   1. 属性 rotate: 旋转
+   2. 属性 opacity: 透明度动画
+      标题会逐渐出现
+   3. 函数 math.sin(): 实现周期移动
+      它产生一个周期性变化的数值:
+      向上移动-> 回到原位 -> 向下移动 -> 再回到原位
+      因此鸡蛋看起来像是在呼吸, 漂浮.
+
+** class5 Sequence 事件轴控制
+   #+begin_src tsx
+     import {CalculateMetadataFunction,Composition,useCurrentFrame,Sequence,spring,interpolate,AbsoluteFill} from "remotion";
+     type Props={};
+     const calculateMetadata:CalculateMetadataFunction<Props>=()=>({});
+     export const MyComposition=()=>{
+       return <Composition id="MyComp" component={MyComponent} durationInFrames={240} fps={30} width={1280} height={720} calculateMetadata={calculateMetadata}/>;
+     };
+     const Egg:React.FC<{label:string;color:string}> = ({label,color})=>{
+       const frame=useCurrentFrame();
+       const progress=spring({frame,fps:30,config:{damping:10}});
+       const scale=interpolate(progress,[0,1],[0.2,1]);
+       return <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:20,transform:`scale(${scale})`}}>
+                <div style={{fontSize:150}}>🥚</div>
+                <div style={{fontSize:40,fontWeight:"bold",color}}>{label}</div>
+              </div>;
+     };
+
+     export const MyComponent:React.FC<Props>=()=>{
+       return <AbsoluteFill style={{background:"#87CEEB",justifyContent:"center",alignItems:"center"}}>
+                <Sequence from={0} durationInFrames={90}>
+                  <Egg label="主持人" color="#ffffff"/>
+                </Sequence>
+                <Sequence from={90} durationInFrames={90}>
+                  <Egg label="正方" color="#ff4444"/>
+                </Sequence>
+                <Sequence from={180} durationInFrames={60}>
+                  <Egg label="反方" color="#2244ff"/>
+                </Sequence>
+              </AbsoluteFill>;
+     };
+   #+end_src
+
+   1. 标签 Sequence. Remotion 提供
+      <Sequence from={180} durationInFrames={60}>
+      从第180帧开始, 持续60帧
+   2. 局部帧会覆盖全局帧
+      比如Egg 中的useCurrentFrame() 获得是局部帧
+   3. Sequence 允许嵌套
+      #+begin_src tsx
+        <Sequence from={90}>
+          <Sequence from={30}>
+            <Egg label="正方" color="red"/>
+          </Sequence>
+        </Sequence>
+      #+end_src
+** class6 字幕系统
+   1. 自定义Subtitle标签
+   2. 在MyComponent 中使用Subtitle 标签
+** class7 音频系统
+   #+begin_src tsx
+     import {CalculateMetadataFunction,Composition,AbsoluteFill,Audio,staticFile, Sequence} from "remotion";
+     import {Audio} from "@remotion/media";
+     type Props={};
+     const calculateMetadata:CalculateMetadataFunction<Props>=()=>({});
+     export const MyComposition=()=>{
+       return <Composition id="MyComp" component={MyComponent} durationInFrames={300} fps={30} width={1280} height={720} calculateMetadata={calculateMetadata}/>;
+     };
+     export const MyComponent:React.FC<Props>=()=>{
+       return <AbsoluteFill style={{background:"#87CEEB",justifyContent:"center",alignItems:"center"}}>
+                <Sequence from={0} >
+                  <Audio src={staticFile("test.flac")} durationInFrames={100} />
+                </Sequence>
+                <Sequence from={150}>
+                  <Audio src={staticFile("test02.flac")}/>
+                </Sequence>
+              </AbsoluteFill>;
+     };
+   #+end_src
+
+   1. 标签 Audio. Remotion 提供
+      <Audio src={staticFile("hello.mp3")} volume={0.5} durationInFrames=={100} />
+      属性 volume 音量大小
+      属性 durationInFrames 播放多久
+   2. 函数 staticFile(path): 获取public 目录下的文件
+   3. Audio 可以使用Sequence
+      #+begin_src tsx
+        <Sequence from={0} >
+          <Audio src={staticFile("test.flac")}/>
+        </Sequence>
+      #+end_src
+
+      但要注意Sequence 的durationInFrames 不会截断音频.
+      需要使用Audio 的durationInFrames 截断
+** class9 角色系统
